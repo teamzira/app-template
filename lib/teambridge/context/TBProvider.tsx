@@ -9,7 +9,9 @@ interface TBProviderProps {
 
 /**
  * Server component that extracts Teambridge context from request headers
- * and provides it to client components.
+ * and provides it to client components. `userId` is the signed-in person's
+ * record id in the account's Users collection, so their record is
+ * `collections.records.get(usersCollectionId, userId)`, read on the server.
  *
  * Use this in your root layout to make context available throughout your app.
  *

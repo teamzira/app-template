@@ -512,32 +512,6 @@ export class TBClient {
   };
 
   /**
-   * Platform Users API — separate from the Users *collection*.
-   */
-  users = {
-    /**
-     * Get a platform user by ID (e.g. `userId` from `getTBContext()`).
-     * `recordId` on the result is that user's record in the Users collection.
-     */
-    get: (userId: string): Promise<{ recordId: string; email: string; first_name?: string; last_name?: string; [key: string]: unknown }> => {
-      return this.request('GET', `/v1/users/${userId}`);
-    },
-
-    /**
-     * Locations assigned to a user. Prefer this over reading the Users
-     * collection's Locations field: native link fields like that one can be
-     * absent from records responses. Requires `userContext`.
-     */
-    getLocations: async (userId: string): Promise<Array<{ id: string; name: string; [key: string]: unknown }>> => {
-      const response = await this.request<Array<{ id: string; name: string }> | Record<string, unknown>>(
-        'GET',
-        `/v1/users/${userId}/locations`
-      );
-      return this.unwrapList(response, 'locations');
-    },
-  };
-
-  /**
    * Timezones API
    */
   timezones = {

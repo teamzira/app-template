@@ -5,7 +5,9 @@ import type { TBContext } from '../types';
  * Get Teambridge context in server components or API routes.
  *
  * This function reads the context from request headers that were
- * set by the Teambridge middleware.
+ * set by the Teambridge middleware. `userId` is the signed-in person's
+ * record id in the account's Users collection, the id link-to-user fields
+ * hold, so their record is `collections.records.get(usersCollectionId, userId)`.
  *
  * @example
  * ```tsx
@@ -20,11 +22,12 @@ import type { TBContext } from '../types';
  *
  * @example
  * ```tsx
- * // In an API Route
- * import { getTBContext } from '@/lib/teambridge';
+ * // In an API Route: the signed-in person's Users record
+ * import { getTBClient, getTBContext } from '@/lib/teambridge';
  *
  * export async function GET() {
- *   const { accountId, userId } = await getTBContext();
+ *   const ctx = await getTBContext();
+ *   const me = await getTBClient(ctx).collections.records.get(usersCollectionId, ctx.userId);
  *   // ... handle request
  * }
  * ```

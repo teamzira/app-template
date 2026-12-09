@@ -4,7 +4,11 @@
 export interface TBContext {
   /** UUID of the current account */
   accountId: string;
-  /** UUID of the requesting user */
+  /**
+   * The signed-in person's record id in the account's Users collection, the
+   * id link-to-user fields hold. Their record is
+   * `collections.records.get(usersCollectionId, userId)`.
+   */
   userId: string;
   /** Current user information */
   user: TBUser;
@@ -16,6 +20,7 @@ export interface TBContext {
  * User information from Teambridge headers
  */
 export interface TBUser {
+  /** Same as `TBContext.userId`: the person's Users record id. */
   id: string;
   email: string;
   name: string;
@@ -26,6 +31,7 @@ export interface TBUser {
  */
 export interface TBHeaders {
   'x-tb-account-id': string;
+  /** The signed-in person's Users record id. */
   'x-tb-user-id': string;
   'x-tb-user-email': string;
   'x-tb-user-name': string;
