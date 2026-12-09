@@ -12,7 +12,14 @@ export interface TBContext {
   userId: string;
   /** Current user information */
   user: TBUser;
-  /** Signed X-User-Context header value to forward to the Open API */
+  /**
+   * The signed `X-User-Context` header: a credential only Teambridge makes
+   * and checks. Forward it to the Open API untouched (`getTBClient(ctx)`
+   * does) so calls act as the signed-in person, with their permissions.
+   * Never parse it or use anything inside it. It looks like
+   * `{uuid}.{timestamp}.{signature}`, and that uuid is an internal id, not
+   * the Users record id in `userId`, so the two never match. That is expected.
+   */
   userContext?: string;
 }
 

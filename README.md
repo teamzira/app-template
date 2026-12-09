@@ -376,7 +376,7 @@ interface TBContext {
     email: string;
     name: string;
   };
-  userContext?: string;  // signed X-User-Context (server only)
+  userContext?: string;  // signed X-User-Context (server only): forward it untouched, never parse it
 }
 ```
 

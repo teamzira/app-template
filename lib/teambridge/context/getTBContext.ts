@@ -9,6 +9,10 @@ import type { TBContext } from '../types';
  * record id in the account's Users collection, the id link-to-user fields
  * hold, so their record is `collections.records.get(usersCollectionId, userId)`.
  *
+ * `userContext` is the signed `X-User-Context` credential. Pass it through
+ * untouched (`getTBClient(ctx)` forwards it) and never parse it: the id
+ * inside it is internal and never matches `userId`.
+ *
  * @example
  * ```tsx
  * // In a Server Component
