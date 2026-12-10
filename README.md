@@ -43,7 +43,8 @@ TB_CLIENT_SECRET=your-client-secret
 # Dev mode settings
 TB_DEV_MODE=true
 TB_DEV_ACCOUNT_ID=your-account-id
-TB_DEV_USER_ID=your-user-id
+# Your record id in that account's Users collection (the rid in the address bar when your record is open)
+TB_DEV_USER_ID=your-users-record-id
 TB_DEV_USER_EMAIL=you@company.com
 TB_DEV_USER_NAME=Your Name
 ```
@@ -163,6 +164,8 @@ function MyComponent() {
 }
 ```
 
+`userId` (and `user.id`) is the signed-in person's record id in the account's Users collection, the id link-to-user fields hold. On the server, their record is `getTBClient(ctx).collections.records.get(usersCollectionId, ctx.userId)`; see [`AGENTS.md`](./AGENTS.md) → "The signed-in person".
+
 ### Using the API Client
 
 > **Always use the Unified Collections API** ([docs](https://docs.teambridge.com/#tag/Collections-(Unified-API))). All app data — shifts, users, jobs, placements, etc. — lives in collections.
@@ -261,7 +264,7 @@ The uninstall hook deletes the account's config. Apps installed before the hook 
 Dev mode allows you to develop locally without going through the Teambridge proxy:
 
 1. Set `TB_DEV_MODE=true` in your `.env.local`
-2. Configure `TB_DEV_ACCOUNT_ID`, `TB_DEV_USER_ID`, etc.
+2. Configure `TB_DEV_ACCOUNT_ID`, `TB_DEV_USER_ID` (your record id in that account's Users collection), etc.
 3. The proxy will use these values instead of validating signatures (a request without Teambridge's headers is refused everywhere else)
 4. Leave `DATABASE_URL` unset, or point it at a Neon database to develop against the real settings store; without it the choices made in Settings live in memory and are gone after a restart
 
@@ -300,13 +303,9 @@ client.collections.list()
 client.collections.getFields(collectionId)
 client.collections.records.list(collectionId, { page?, pageSize?, filters? })   // pageSize max 50
 client.collections.records.listAll(collectionId, { filters?, maxPages? })      // paged read with a hard cap
-client.collections.records.get(collectionId, recordId)
+client.collections.records.get(collectionId, recordId)                         // the signed-in person: get(usersCollectionId, ctx.userId)
 client.collections.records.create(collectionId, data)
 client.collections.records.update(collectionId, recordId, data)
-
-// Platform users (separate from the Users collection)
-client.users.get(userId)            // → { recordId, email, … }
-client.users.getLocations(userId)   // needs userContext
 
 // File uploads — separate API
 client.documents.upload(file, options?)
@@ -371,13 +370,13 @@ See [`AGENTS.md`](./AGENTS.md) → "Living inside the Teambridge shell" for why 
 ```ts
 interface TBContext {
   accountId: string;     // the account this request is for
-  userId: string;
+  userId: string;        // the signed-in person's record id in the Users collection
   user: {
-    id: string;
+    id: string;          // same as userId
     email: string;
     name: string;
   };
-  userContext?: string;  // signed X-User-Context (server only)
+  userContext?: string;  // signed X-User-Context (server only): forward it untouched, never parse it
 }
 ```
 

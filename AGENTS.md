@@ -290,7 +290,26 @@ export async function GET() {
 
 Do **not** use a module-level singleton or `getTBClient({ accountId })` alone for user-scoped collection operations. Embedded production requests include a signed `X-User-Context` header. `getTBContext()` reads that header on the server, and `getTBClient(ctx)` forwards it (with the account) to OpenAPI so Teambridge evaluates collection access as the current embedded user. If you drop that context, the app can work locally but show empty or incorrectly scoped data in production.
 
+`X-User-Context` is opaque to the app. It is a signed credential that only Teambridge makes and checks, so pass it through untouched and never parse it or use anything inside it. Its value looks like `{uuid}.{timestamp}.{signature}`, and that uuid is an internal id, not the person's Users record id: it never matches `ctx.userId`, and isn't meant to. Who the person is comes from `ctx.userId` (see "The signed-in person").
+
 Use `getTBContext()` only in Server Components, Server Actions, and app API routes; it depends on `next/headers`. In Client Components, read current account/user metadata through `TBProvider` and `useTBContext()`. Client Components should call your app's API routes with `tbFetch()` rather than instantiating `TBClient` directly.
+
+### The signed-in person
+
+`ctx.userId` (also `ctx.user.id`) is the signed-in person's record id in the account's Users collection: the id the proxy sends in `X-TB-User-Id`, and the same id link-to-user fields hold. So scoping a view to them needs no lookup. Filter on it (``{ [`${assignee.id}_is`]: ctx.userId }`` for their shifts) or compare it with a link value. For fields on their own record, such as their name or their Locations, read the record from the Users collection:
+
+```ts
+// app/schema.ts: users: { name: 'Users', fields: { locations: { name: 'Locations', type: 'LINK_TO_LOCATION' } } }
+const ctx = await getTBContext();
+const { users } = (await requireSetup(getTBClient({ accountId: ctx.accountId }), schema)).collections;
+const me = users.id ? await getTBClient(ctx).collections.records.get(users.id, ctx.userId) : null;
+const myLocationIds = me && users.fields.locations ? readIds(me[users.fields.locations.id]) : [];
+```
+
+- Don't look the person up by their email. The id already names their record.
+- Don't compare `ctx.userId` with anything in `X-User-Context`. That header carries a different, internal id for the same person, and the app only forwards it.
+- Reading as the person (`getTBClient(ctx)`) answers 404 (`RECORD_NOT_FOUND`) when their access groups can't read the Users collection or its visibility conditions hide their record. Handle that 404 as "no details", not as a failed page. An app that can't work without the record reads it with its own access (`getTBClient({ accountId: ctx.accountId })`) and shows the person only what the page needs.
+- In dev mode the person is `TB_DEV_USER_ID`, which must be your record id in that account's Users collection: open your record in Teambridge and copy the `rid` from the address bar.
 
 ### Large collection performance
 
@@ -396,7 +415,7 @@ const locationId = record.locationId;
 ### Reading values
 
 - **Links and selects come in several shapes.** Multi-selects and multi links read back as JSON arrays, single ones as a bare string, and some as a comma-joined string. Use `readIds(value)` from `@/lib/teambridge/schema`, which handles all three. Otherwise a multi-select silently resolves to nothing.
-- **Some native link fields are missing from record responses.** For example, a user's Locations (`LINK_TO_LOCATION` on Users) may simply be absent from `records.get`/`records.list`, and the `/links/` endpoint returns 403 for app credentials. Read a user's locations with `client.users.getLocations(userId)` (needs `userContext`). A platform user id resolves to its Users-collection record with `client.users.get(userId)` → `recordId`.
+- **A person's Locations are on their Users record.** The Users collection's native Locations field (`LINK_TO_LOCATION`) comes back in `records.get` and `records.list` with the ids of the locations the person is assigned to, comma-joined, so read it with `readIds`. It is left out of the record when they have none: treat a missing value as no locations, not as a field that failed to load.
 - **Native system fields are not normal fields.** A user's access groups (`NATIVE_USER_ACCESS_GROUP_IDS`) look like a multi-select but support no filter operator. Read them and filter in the route (see Filtering).
 - If a value you expect is `undefined`, check that the field resolved and that it is actually present in the response before rewriting the reading code. Log one raw record (`console.log(JSON.stringify(record))`) to see.
 
@@ -663,6 +682,7 @@ proxy.ts              # Request validation
 - Catching Teambridge errors and returning empty data.
 - Error copy that says the app can't connect to Teambridge.
 - Using `userContext` in a cache key, or leaving `accountId` out of one.
+- Parsing `userContext` (`X-User-Context`) or reading an id out of it. It is opaque: forward it untouched, and take the person from `ctx.userId`.
 - Building a `TBClient` without its account (`new TBClient` by hand) — it works until the app is installed on a second account. Use `getTBClient()`.
 
 ## When in doubt

@@ -25,6 +25,11 @@ export function TBProviderClient({ context, children }: TBProviderClientProps) {
 /**
  * Hook to access Teambridge context in client components.
  *
+ * `userId` is the signed-in person's record id in the account's Users
+ * collection, the id link-to-user fields hold, so comparing it with an
+ * assignee or owner tells whether a record is theirs. Their record itself is
+ * `collections.records.get(usersCollectionId, userId)`, read on the server.
+ *
  * @throws Error if used outside of TBProvider
  *
  * @example

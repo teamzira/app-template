@@ -4,11 +4,22 @@
 export interface TBContext {
   /** UUID of the current account */
   accountId: string;
-  /** UUID of the requesting user */
+  /**
+   * The signed-in person's record id in the account's Users collection, the
+   * id link-to-user fields hold. Their record is
+   * `collections.records.get(usersCollectionId, userId)`.
+   */
   userId: string;
   /** Current user information */
   user: TBUser;
-  /** Signed X-User-Context header value to forward to the Open API */
+  /**
+   * The signed `X-User-Context` header: a credential only Teambridge makes
+   * and checks. Forward it to the Open API untouched (`getTBClient(ctx)`
+   * does) so calls act as the signed-in person, with their permissions.
+   * Never parse it or use anything inside it. It looks like
+   * `{uuid}.{timestamp}.{signature}`, and that uuid is an internal id, not
+   * the Users record id in `userId`, so the two never match. That is expected.
+   */
   userContext?: string;
 }
 
@@ -16,6 +27,7 @@ export interface TBContext {
  * User information from Teambridge headers
  */
 export interface TBUser {
+  /** Same as `TBContext.userId`: the person's Users record id. */
   id: string;
   email: string;
   name: string;
@@ -26,6 +38,7 @@ export interface TBUser {
  */
 export interface TBHeaders {
   'x-tb-account-id': string;
+  /** The signed-in person's Users record id. */
   'x-tb-user-id': string;
   'x-tb-user-email': string;
   'x-tb-user-name': string;
