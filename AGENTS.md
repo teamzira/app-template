@@ -62,6 +62,7 @@ The app is not a standalone site. It runs in an iframe inside the Teambridge web
 | Global navigation, account switcher, breadcrumbs, sign-in | Its own pages and, if it has several, a section nav inside the iframe |
 | The browser address bar (it mirrors the app's path and query) | Its app-local routes (`/`, `/reports/123?tab=open`) |
 | **The record detail panel** for any Teambridge record | Deciding *when* to open one (`?rid=`) |
+| **The broadcast composer**, and sending messages to people | Linking to it with the message filled in |
 | Who the user is, and the signed `X-User-Context` | Passing that context to every user-scoped API call |
 | Installing the app on accounts, which grants the app's client each one | Naming the account (`X-Account-Id`) on every API call, via `getTBClient()` |
 
@@ -101,6 +102,35 @@ What they get right, and what to watch if you ever change them:
 - **Refresh after edits.** The host panel writes straight to Teambridge, so none of the app's code runs. `TBRecordEditWatcher` (in the layout) calls `router.refresh()` when the panel closes. Pass it `onPanelClosed` to clear your own caches first.
 
 **Test checklist for anything touching record detail.** Open a record, close it **by saving**, reopen it. Close it **by clicking away**, reopen it. Repeat several times. Then do it after the list holding the link has re-rendered or remounted (change a filter, switch tab), because a fix that works for repeated clicks can still fail after an unmount. This only works embedded in Teambridge. Standalone dev mode has no host, so say so rather than claiming it verified.
+
+### Broadcasts: link to the host's composer, don't build one
+
+When the app should let someone message a group of people, such as everyone who could take an open shift, link to Teambridge's broadcast composer. **Never build your own form for messaging people.** The API has no endpoint that sends a message. The link opens the composer filled in and sends nothing by itself: the person checks the draft, chooses who gets it and sends it.
+
+```tsx
+// Where people sign in to Teambridge. If the organization has its own address,
+// such as https://yourcompany.teambridge.com, use that.
+const TEAMBRIDGE_URL = 'https://app.teambridge.com';
+
+const broadcastLink = `${TEAMBRIDGE_URL}/engage?${new URLSearchParams({
+  broadcast: '1',
+  to: 'matches', // the best matches for this record
+  record: shift.id,
+  collection: resolved.collections.shifts.id!, // a required slot, so set once requireSetup returns
+  message: 'Open shift tonight, 7pm to 3am. Reply if you want it.',
+})}`;
+
+<Button asChild variant="outline" size="sm">
+  <a href={broadcastLink} target="_blank" rel="noopener noreferrer">Message matches</a>
+</Button>
+```
+
+- **Always a new tab, with a plain `<a>`.** The app's iframe can't navigate the page around it, and Teambridge doesn't load inside an iframe, so `<Link>`, `router.push` and `target="_top"` don't work.
+- **To let the person choose who gets it**, leave out `to` and `collection`. `record` on its own still attaches the record.
+- **Put the details in `message`.** The record shows as a card in the app, but a text message carries only the words. No personal data: the link ends up in browser history and logs.
+- **Use only the documented parameters**, listed with their limits under [Broadcast links](https://docs.teambridge.com/#tag/Broadcast-links). There is none for the sending inbox or for filters; the person sets those in the composer.
+- **Offering a shift to specific workers** doesn't need a broadcast. `POST /v1/shifts/{shiftId}/recommendations` does it from code.
+- **Testing.** The link opens the real Teambridge, from standalone dev mode too. Use a record from the account you're signed in to, or the composer leaves it off.
 
 ### Layout and in-app navigation
 
@@ -668,6 +698,7 @@ proxy.ts              # Request validation
 - Setting `min-h-screen` on root containers (breaks iframe sizing).
 - Dropping `/` from the matcher in `proxy.ts`. Under `basePath` the catch-all no longer matches the app root, and the dev server renders it as an empty page inside Teambridge while every other page works. Production builds are unaffected, so the bug only shows when developing embedded.
 - Building a record detail modal, or opening one with `<Link href="?rid=…">`. Use `TBRecordLink` / `useOpenRecord`.
+- Building a form to message people, or opening the broadcast composer with `<Link>` or in an iframe. Use a plain `<a target="_blank">` (see "Broadcasts: link to the host's composer, don't build one").
 - Matching collections or fields by name on every request instead of resolving a schema once and pinning ids.
 - Rendering a page without `requireSetup()`, so an account that hasn't been set up gets a broken page instead of the setup page; or wrapping it in a `catch` that doesn't `unstable_rethrow` first, which turns the redirect into an error alert.
 - Finding a collection or field by name in app code. The one name match is the first-contact guess (`guessBindings`); everything after it is by id.
